@@ -99,21 +99,19 @@ else
     VALIDATION_FAILED=1
 fi
 
-# 5. 프론트엔드 정적 파일 검증
-echo "5. 프론트엔드 정적 파일 검증 중..."
+# 5. 기본 페이지 검증 (백엔드 API 서버 정보)
+echo "5. 기본 페이지 검증 중..."
 if curl -f -s -o /dev/null --connect-timeout 10 http://localhost/; then
-    echo "✅ 프론트엔드 페이지가 정상적으로 서빙되고 있습니다."
+    echo "✅ 기본 페이지가 정상적으로 서빙되고 있습니다."
     
-    # index.html 내용 확인
-    if curl -s http://localhost/ | grep -q "<!DOCTYPE html>"; then
-        echo "✅ HTML 문서 구조 확인됨"
+    # JSON 응답 확인
+    if curl -s http://localhost/ | grep -q "AWS2-GIOT Backend API Server"; then
+        echo "✅ 백엔드 API 서버 정보 응답 확인됨"
     fi
 else
-    echo "❌ 프론트엔드 페이지 접근 실패"
+    echo "❌ 기본 페이지 접근 실패"
     echo "Nginx 상태:"
     sudo systemctl status nginx --no-pager || true
-    echo "프론트엔드 빌드 파일 확인:"
-    ls -la /opt/aws2-giot-app/frontend_backup/build/ | head -5 || echo "빌드 파일 없음"
     VALIDATION_FAILED=1
 fi
 
@@ -129,14 +127,8 @@ else
     VALIDATION_FAILED=1
 fi
 
-# 프론트엔드 빌드 파일
-if [ -f "/opt/aws2-giot-app/frontend_backup/build/index.html" ]; then
-    echo "✅ 프론트엔드 빌드 파일 존재"
-    echo "   빌드 파일 개수: $(find /opt/aws2-giot-app/frontend_backup/build -type f | wc -l)"
-else
-    echo "❌ 프론트엔드 빌드 파일이 존재하지 않습니다."
-    VALIDATION_FAILED=1
-fi
+# 프론트엔드 빌드 파일 검증 생략 (백엔드 전용)
+echo "ℹ️ 프론트엔드 빌드 파일 검증 생략 (백엔드 API 서버만 배포)"
 
 # Python 챗봇 스크립트
 if [ -f "/opt/aws2-giot-app/aws2-api/python-scripts/api_wrapper.py" ]; then
@@ -173,14 +165,8 @@ else
     VALIDATION_FAILED=1
 fi
 
-# 프론트엔드 환경 변수 파일 확인
-if [ -f "/opt/aws2-giot-app/.env/frontend.env" ]; then
-    echo "✅ 프론트엔드 환경 변수 파일 존재"
-    echo "   파일 크기: $(ls -lh /opt/aws2-giot-app/.env/frontend.env | awk '{print $5}')"
-else
-    echo "❌ 프론트엔드 환경 변수 파일이 없습니다."
-    VALIDATION_FAILED=1
-fi
+# 프론트엔드 환경 변수 파일 확인 생략 (백엔드 전용)
+echo "ℹ️ 프론트엔드 환경 변수 파일 확인 생략 (백엔드 API 서버만 배포)"
 
 # PM2 설정
 if [ -f "/opt/aws2-giot-app/ecosystem.config.js" ]; then
@@ -257,15 +243,8 @@ else
     VALIDATION_FAILED=$((VALIDATION_FAILED + 1))
 fi
 
-# 프론트엔드 개발 서버 테스트 (경고만, 치명적 오류 아님)
-echo "프론트엔드 개발 서버 테스트:"
-if curl -f -s -o /dev/null --connect-timeout 5 --max-time 10 "http://localhost:3000/" 2>/dev/null; then
-    echo "✅ 프론트엔드 개발 서버 접근 성공"
-elif ss -tlnp | grep -q ":3000.*LISTEN"; then
-    echo "⚠️ 프론트엔드 포트 3000은 열려있지만 HTTP 응답 실패 (시작 중일 수 있음)"
-else
-    echo "ℹ️ 프론트엔드 개발 서버가 실행되지 않음 (선택사항)"
-fi
+# 프론트엔드 개발 서버 테스트 생략 (백엔드 전용)
+echo "프론트엔드 개발 서버 테스트 생략 (백엔드 API 서버만 배포)"
 
 # 외부에서의 접근 테스트 (경고만, 실패해도 배포 성공으로 취급)
 if command -v curl &> /dev/null; then
@@ -295,10 +274,9 @@ echo "=== Validate Service 결과 ==="
 if [ $VALIDATION_FAILED -eq 0 ]; then
     echo "🎉 모든 핵심 검증이 성공적으로 완료되었습니다!"
     echo ""
-    echo "🌐 서비스 접근 정보:"
+    echo "🌐 백엔드 API 서버 접근 정보:"
     PUBLIC_IP=$(timeout 5s curl -s http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "YOUR-EC2-IP")
-    echo "  - 웹 애플리케이션 (정적): http://$PUBLIC_IP/"
-    echo "  - 웹 애플리케이션 (개발): http://$PUBLIC_IP:3000/"
+    echo "  - 서버 상태: http://$PUBLIC_IP/"
     echo "  - API 엔드포인트: http://$PUBLIC_IP/api/"
     echo "  - 백엔드 직접: http://$PUBLIC_IP:3001/"
     echo "  - 헬스체크: http://$PUBLIC_IP/health"  

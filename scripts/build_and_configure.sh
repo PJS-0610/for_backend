@@ -115,124 +115,9 @@ fi
 
 cd ..
 
-# 3. 프론트엔드 빌드
-echo "3. 프론트엔드 빌드 중..."
-if [ -d "frontend_backup" ]; then
-    cd frontend_backup
-    
-    # 프론트엔드 의존성이 제대로 설치되었는지 확인
-    echo "프론트엔드 의존성 확인 중..."
-    if [ ! -d "node_modules" ] || [ ! -f "node_modules/.bin/react-scripts" ]; then
-        echo "⚠️ 프론트엔드 의존성이 누락되었습니다. 재설치 중..."
-        npm install
-        echo "✅ 프론트엔드 의존성 재설치 완료"
-    fi
-    
-    # 파라미터 스토어에서 생성된 프론트엔드 환경 변수 파일 사용
-    echo "프론트엔드 .env 파일 생성 중..."
-    
-    if [ -f "/opt/aws2-giot-app/.env/frontend.env" ]; then
-        # 기존 .env 파일이 있으면 백업
-        if [ -f ".env" ]; then
-            cp .env .env.backup.$(date +%Y%m%d-%H%M%S)
-        fi
-        
-        # 파라미터 스토어 환경 변수를 기반으로 .env 파일 생성
-        cp /opt/aws2-giot-app/.env/frontend.env .env
-        
-        # EC2 메타데이터에서 추가 정보 수집
-        PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "localhost")
-        
-        # 추가 환경 변수 append
-        cat >> .env << EOF
-
-# API URLs (using actual server info)
-REACT_APP_API_URL=http://${PUBLIC_IP}
-REACT_APP_INTERNAL_API_URL=http://localhost:3001
-
-# Application Configuration
-REACT_APP_APP_NAME=AWS2-GIOT Application
-REACT_APP_VERSION=1.0.0
-
-# Feature Flags
-REACT_APP_ENABLE_CHATBOT=true
-REACT_APP_ENABLE_QUICKSIGHT=true
-REACT_APP_ENABLE_S3_UPLOAD=true
-EOF
-        
-        echo "✅ 파라미터 스토어 프론트엔드 환경 변수 적용 완료"
-    else
-        echo "⚠️ 파라미터 스토어 프론트엔드 환경 변수 파일을 찾을 수 없습니다. 기본값 사용"
-        
-        # 기본값 사용
-        REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null || echo "ap-northeast-2")
-        PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "localhost")
-        
-        cat > .env << EOF
-# Generated automatically during deployment (fallback)
-REACT_APP_API_URL=http://${PUBLIC_IP}
-REACT_APP_API_BASE=/api
-REACT_APP_INTERNAL_API_URL=http://localhost:3001
-
-# AWS Configuration
-REACT_APP_AWS_REGION=${REGION}
-
-# Application Configuration
-REACT_APP_APP_NAME=AWS2-GIOT Application
-REACT_APP_VERSION=1.0.0
-
-# Feature Flags
-REACT_APP_ENABLE_CHATBOT=true
-REACT_APP_ENABLE_QUICKSIGHT=true
-REACT_APP_ENABLE_S3_UPLOAD=true
-
-# Build Configuration
-GENERATE_SOURCEMAP=false
-DISABLE_ESLINT_PLUGIN=true
-
-# Generated timestamp
-REACT_APP_BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-EOF
-    fi
-    
-    echo "✅ 프론트엔드 .env 파일 생성 완료"
-    
-    # React 앱 빌드 (여러 방법 시도)
-    echo "React 애플리케이션 빌드 중..."
-    
-    # 1차 시도: npm run build
-    if npm run build; then
-        echo "✅ React 빌드 성공"
-        if [ -d "build" ]; then
-            echo "빌드 파일 수: $(find build -type f | wc -l)"
-        fi
-    # 2차 시도: npx react-scripts build
-    elif npx react-scripts build; then
-        echo "✅ React 빌드 성공 (npx 사용)"
-        if [ -d "build" ]; then
-            echo "빌드 파일 수: $(find build -type f | wc -l)"
-        fi
-    # 3차 시도: node_modules/.bin/react-scripts build
-    elif ./node_modules/.bin/react-scripts build; then
-        echo "✅ React 빌드 성공 (직접 경로 사용)"
-        if [ -d "build" ]; then
-            echo "빌드 파일 수: $(find build -type f | wc -l)"
-        fi
-    else
-        echo "❌ React 빌드 실패 - 모든 방법 시도했지만 실패"
-        echo "node_modules 상태 확인:"
-        ls -la node_modules/.bin/react* 2>/dev/null || echo "react-scripts가 node_modules/.bin에 없습니다."
-        echo "package.json scripts 확인:"
-        cat package.json | grep -A5 '"scripts"' || echo "package.json scripts 섹션을 찾을 수 없습니다."
-        exit 1
-    fi
-    
-    cd ..
-    echo "✅ 프론트엔드 빌드 완료"
-else
-    echo "❌ frontend_backup 디렉토리를 찾을 수 없습니다."
-    exit 1
-fi
+# 3. 백엔드 전용 배포 - 프론트엔드 빌드 생략
+echo "3. 백엔드 전용 배포 설정 중..."
+echo "ℹ️ 프론트엔드 빌드는 생략됩니다 (백엔드 API 서버만 배포)"
 
 # 4. PM2 ecosystem 설정 생성
 echo "4. PM2 설정 파일 생성 중..."
@@ -282,26 +167,13 @@ module.exports = {
       },
       log_file: '/var/log/aws2-giot-app/backend.log',
       out_file: '/var/log/aws2-giot-app/backend-out.log',
-      error_file: '/var/log/aws2-giot-app/backend-error.log'
-    },
-    {
-      name: 'aws2-giot-frontend',
-      script: 'npm',
-      args: 'start',
-      cwd: '/opt/aws2-giot-app/frontend_backup',
-      instances: 1,
-      autorestart: true,
-      watch: false,
-      max_memory_restart: '1G',
-      env: {
-        NODE_ENV: 'development',
-        PORT: 3000,
-        BROWSER: 'none',
-        CI: 'true'
-      },
-      log_file: '/var/log/aws2-giot-app/frontend.log',
-      out_file: '/var/log/aws2-giot-app/frontend-out.log',
-      error_file: '/var/log/aws2-giot-app/frontend-error.log'
+      error_file: '/var/log/aws2-giot-app/backend-error.log',
+      log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+      merge_logs: true,
+      kill_timeout: 5000,
+      restart_delay: 1000,
+      max_restarts: 10,
+      min_uptime: '10s'
     }
   ]
 };
@@ -338,11 +210,11 @@ echo ""
 echo "=== Build and Configure 완료 ==="
 echo ""
 echo "✅ 백엔드 빌드 완료"
-echo "✅ 프론트엔드 빌드 완료"
+echo "ℹ️ 프론트엔드 빌드 생략 (백엔드 API 서버만 배포)"
 echo "✅ PM2 설정 준비 완료"
 echo "✅ Nginx 설정 검증 완료"
 echo "✅ 로그 디렉토리 설정 완료"
 echo "✅ PM2 자동 시작 설정 준비 완료"
 echo ""
-echo "🎯 다음 단계에서 서비스가 시작됩니다..."
+echo "🎯 다음 단계에서 백엔드 API 서버가 시작됩니다..."
 echo ""

@@ -57,20 +57,8 @@ else
     exit 1
 fi
 
-# 3. 프론트엔드 의존성 설치 (빌드는 제외)
-if [ -d "frontend_backup" ]; then
-    echo "3. 프론트엔드 의존성 설치 중..."
-    cd frontend_backup
-    
-    # 프론트엔드 의존성 설치
-    npm install
-    
-    cd ..
-    echo "✅ 프론트엔드 의존성 설치 완료"
-else
-    echo "❌ frontend_backup 디렉토리를 찾을 수 없습니다."
-    exit 1
-fi
+# 3. 프론트엔드 관련 작업 생략 (백엔드 전용 배포)
+echo "3. 프론트엔드 의존성 설치 생략 (백엔드 API 서버만 배포)"
 
 # 4. Nginx 설정 파일 생성
 echo "4. Nginx 설정 파일 생성 중..."
@@ -85,17 +73,10 @@ server {
     add_header X-XSS-Protection "1; mode=block" always;
     add_header X-Content-Type-Options "nosniff" always;
     
-    # React 정적 파일 서빙
+    # 기본 페이지 (백엔드 API 서버 정보)
     location / {
-        root /opt/aws2-giot-app/frontend_backup/build;
-        index index.html index.htm;
-        try_files $uri $uri/ /index.html;
-        
-        # 정적 파일 캐시 설정
-        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
-            expires 1y;
-            add_header Cache-Control "public, immutable";
-        }
+        return 200 '{"message":"AWS2-GIOT Backend API Server","status":"running","timestamp":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}';
+        add_header Content-Type application/json;
     }
     
     # API 프록시 (백엔드)
@@ -135,23 +116,6 @@ server {
         proxy_read_timeout 86400;
     }
     
-    # 프론트엔드 개발 서버 프록시 (포트 3000)
-    location /dev/ {
-        proxy_pass http://localhost:3000/;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_cache_bypass $http_upgrade;
-        proxy_read_timeout 86400;
-        
-        # 개발 서버용 추가 헤더
-        proxy_set_header Accept-Encoding "";
-        add_header X-Dev-Server "React Development Server" always;
-    }
     
     # 로그 설정
     access_log /var/log/nginx/aws2-giot-app-access.log;
@@ -171,6 +135,6 @@ find /opt/aws2-giot-app -name "*.sh" -exec chmod +x {} \;
 
 echo "=== Install Dependencies 완료 ==="
 echo "✅ 백엔드 의존성 설치 완료"
-echo "✅ 프론트엔드 의존성 설치 완료"
-echo "✅ Nginx 설정 완료"
+echo "ℹ️ 프론트엔드 의존성 설치 생략 (백엔드 API 서버만 배포)"
+echo "✅ Nginx 설정 완료 (백엔드 API 전용)"
 echo "✅ 권한 설정 완료"

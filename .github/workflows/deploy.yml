@@ -39,7 +39,6 @@ jobs:
         path: |
           node_modules
           aws2-api/node_modules
-          frontend_backup/node_modules
         key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
         restore-keys: |
           ${{ runner.os }}-deps-
@@ -56,11 +55,9 @@ jobs:
         npm ci
         echo "Backend dependencies installed"
 
-    - name: Install frontend dependencies
+    - name: Frontend dependencies skipped
       run: |
-        cd frontend_backup
-        npm ci
-        echo "Frontend dependencies installed"
+        echo "Frontend dependencies installation skipped (backend-only deployment)"
 
     - name: Lint and Test (Backend)
       run: |
@@ -76,15 +73,9 @@ jobs:
         npm run test 2>/dev/null || echo "테스트 스크립트가 없거나 실패 (경고)"
         echo "Backend linting and testing completed"
 
-    - name: Lint and Test (Frontend)
+    - name: Frontend linting and testing skipped
       run: |
-        cd frontend_backup
-        echo "Frontend linting and testing..."
-        # 린트 실행
-        npm run lint 2>/dev/null || echo "린트 스크립트가 없거나 실패 (경고)"
-        # 테스트 실행 (coverage 포함)
-        npm test -- --coverage --passWithNoTests --watchAll=false 2>/dev/null || echo "테스트 스크립트가 없거나 실패 (경고)"
-        echo "Frontend linting and testing completed"
+        echo "Frontend linting and testing skipped (backend-only deployment)"
 
     - name: Build applications (optional pre-build)
       run: |
@@ -96,29 +87,20 @@ jobs:
         fi
         cd ..
         
-        # Frontend pre-build check  
-        cd frontend_backup
-        if [ -f "package.json" ]; then
-          echo "Frontend package.json found"
-        fi
-        cd ..
+        echo "Frontend pre-build check skipped (backend-only deployment)"
 
     - name: Create deployment package
       run: |
         # 불필요한 파일들 제거
         rm -rf aws2-api/node_modules/.cache || true
-        rm -rf frontend_backup/node_modules/.cache || true
         rm -rf aws2-api/dist || true
-        rm -rf frontend_backup/build || true
         
         # .env 파일들이 있다면 제거 (배포 시 자동 생성되므로)
         rm -f aws2-api/.env || true
-        rm -f frontend_backup/.env || true
         
         # .env.example 파일들이 있는지 확인
         echo "Environment template files:"
         ls -la aws2-api/.env.example || echo "Backend .env.example not found"
-        ls -la frontend_backup/.env.example || echo "Frontend .env.example not found"
         
         # GitHub 특정 파일들 포함 확인
         echo "Deployment package contents:"
@@ -127,8 +109,6 @@ jobs:
         ls -la scripts/
         echo "Backend directory:"
         ls -la aws2-api/ | head -10
-        echo "Frontend directory:"
-        ls -la frontend_backup/ | head -10
 
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v4
@@ -145,19 +125,17 @@ jobs:
         
         echo "Creating deployment package: $DEPLOYMENT_PACKAGE"
         
-        # 배포에 필요한 파일들만 포함하여 압축
+        # 백엔드 전용 배포 패키지 생성
         zip -r $DEPLOYMENT_PACKAGE \
           appspec.yml \
           scripts/ \
           aws2-api/ \
-          frontend_backup/ \
           package.json \
           package-lock.json \
           ecosystem.config.js \
           -x "**/.git/**" \
           -x "**/node_modules/**" \
           -x "**/dist/**" \
-          -x "**/build/**" \
           -x "**/.env" \
           -x "**/*.log" \
           -x "**/coverage/**" \
@@ -165,7 +143,6 @@ jobs:
           -x "**/test-results/**" \
           -x "**/__pycache__/**" \
           -x "**/*.pyc" \
-          -x "**/아카이브.zip" \
           -x "**/.DS_Store"
         
         echo "Package created successfully"
